@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ArisMC — Máy chủ Minecraft</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@500;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sky-top:#bfe6f4;
+    --sky-horizon:#eef7e6;
+    --grass:#5f8f45;
+    --grass-dark:#456b31;
+    --dirt:#7a4a24;
+    --dirt-dark:#59371b;
+    --stone:#6d6d72;
+    --bedrock:#201f22;
+    --ink:#16181c;
+    --panel:#1e2126;
+    --panel-line:#2b2f36;
+    --gold:#f2b705;
+    --gold-dark:#c98f02;
+    --text:#f2efe6;
+    --text-muted:#a9b1b8;
+    --java:#5f8f45;
+    --bedrock-blue:#3f8ecf;
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto;}
+    *{animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important;}
+  }
+
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .pixel{
+    font-family:'Press Start 2P',monospace;
+    line-height:1.7;
+  }
+
+  a{color:inherit;}
+
+  /* ---------- NAV ---------- */
+  .nav{
+    position:sticky;
+    top:0;
+    z-index:50;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:18px 24px;
+    background:rgba(22,24,28,0.85);
+    backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--panel-line);
+  }
+  .nav-logo{
+    font-size:14px;
+    letter-spacing:1px;
+    color:var(--gold);
+  }
+  .nav-logo span{color:var(--text);}
+
+  .burger{
+    width:42px;
+    height:42px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:5px;
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-radius:6px;
+    cursor:pointer;
+  }
+  .burger:focus-visible{outline:2px solid var(--gold); outline-offset:2px;}
+  .burger span{
+    width:20px;
+    height:2px;
+    background:var(--text);
+    display:block;
+    transition:transform .25s ease, opacity .25s ease;
+  }
+  .burger.open span:nth-child(1){transform:translateY(7px) rotate(45deg);}
+  .burger.open span:nth-child(2){opacity:0;}
+  .burger.open span:nth-child(3){transform:translateY(-7px) rotate(-45deg);}
+
+  /* ---------- MENU PANEL ---------- */
+  .menu-overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(10,11,13,0.6);
+    z-index:40;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .25s ease;
+  }
+  .menu-overlay.show{opacity:1; pointer-events:auto;}
+
+  .menu-panel{
+    position:fixed;
+    top:0;
+    right:0;
+    height:100%;
+    width:min(320px, 82vw);
+    background:var(--panel);
+    border-left:1px solid var(--panel-line);
+    z-index:60;
+    transform:translateX(100%);
+    transition:transform .3s ease;
+    padding:24px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .menu-panel.show{transform:translateX(0);}
+  .menu-title{
+    font-size:11px;
+    color:var(--text-muted);
+    text-transform:uppercase;
+    letter-spacing:2px;
+    margin:8px 0 14px;
+  }
+  .menu-link{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:14px 12px;
+    border-radius:8px;
+    text-decoration:none;
+    color:var(--text);
+    font-weight:600;
+    font-size:15px;
+  }
+  .menu-link:hover, .menu-link:focus-visible{background:rgba(242,183,5,0.1); color:var(--gold);}
+  .menu-link .tag{
+    margin-left:auto;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--text-muted);
+  }
+  .menu-discord{
+    margin-top:auto;
+    text-align:center;
+    background:var(--gold);
+    color:#20200a;
+    font-weight:700;
+    padding:14px;
+    border-radius:8px;
+    text-decoration:none;
+  }
+  .menu-discord:hover{background:var(--gold-dark);}
+
+  /* ---------- HERO / TERRAIN ---------- */
+  .hero{
+    position:relative;
+    overflow:hidden;
+    min-height:88vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    background:linear-gradient(
+      to bottom,
+      var(--sky-top) 0%,
+      var(--sky-horizon) 24%,
+      var(--grass) 26%,
+      var(--grass-dark) 33%,
+      var(--dirt) 35%,
+      var(--dirt-dark) 63%,
+      var(--stone) 65%,
+      var(--bedrock) 100%
+    );
+  }
+  .hero::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background-image:
+      repeating-linear-gradient(to bottom, rgba(0,0,0,0.05) 0 2px, transparent 2px 34px),
+      repeating-linear-gradient(to right, rgba(255,255,255,0.03) 0 2px, transparent 2px 34px);
+    mix-blend-mode:overlay;
+    pointer-events:none;
+  }
+  .sun{
+    position:absolute;
+    top:8%;
+    right:10%;
+    width:70px;
+    height:70px;
+    background:var(--gold);
+    box-shadow:0 0 60px 20px rgba(242,183,5,0.45);
+    image-rendering:pixelated;
+    clip-path:polygon(20% 0,80% 0,100% 20%,100% 80%,80% 100%,20% 100%,0 80%,0 20%);
+  }
+  .cloud{
+    position:absolute;
+    top:14%;
+    display:flex;
+    gap:6px;
+    opacity:0.85;
+    animation:drift 60s linear infinite;
+  }
+  .cloud span{
+    display:block;
+    width:22px;
+    height:14px;
+    background:#ffffff;
+  }
+  .cloud.c2{top:22%; animation-duration:85s; animation-delay:-20s; opacity:.65;}
+  .cloud.c3{top:9%; animation-duration:100s; animation-delay:-50s; opacity:.5;}
+  @keyframes drift{
+    from{transform:translateX(-15vw);}
+    to{transform:translateX(115vw);}
+  }
+
+  .hero-content{
+    position:relative;
+    z-index:2;
+    padding:0 20px;
+    max-width:720px;
+  }
+  .hero h1{
+    font-size:clamp(28px,6vw,52px);
+    margin:0 0 18px;
+    color:#fffdf6;
+    text-shadow:4px 4px 0 rgba(0,0,0,0.35);
+    letter-spacing:1px;
+  }
+  .hero p.tagline{
+    font-size:17px;
+    color:#f4f9ee;
+    text-shadow:0 2px 6px rgba(0,0,0,0.4);
+    max-width:520px;
+    margin:0 auto 34px;
+  }
+
+  .ip-box{
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    background:rgba(22,24,28,0.82);
+    border:1px solid rgba(255,255,255,0.15);
+    padding:12px 10px 12px 18px;
+    border-radius:10px;
+    margin-bottom:22px;
+  }
+  .ip-box .label{
+    font-size:10px;
+    color:var(--text-muted);
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+    display:block;
+  }
+  .ip-box .ip{
+    font-family:'JetBrains Mono',monospace;
+    font-weight:700;
+    font-size:18px;
+    color:var(--gold);
+  }
+  .copy-btn{
+    background:var(--panel-line);
+    color:var(--text);
+    border:none;
+    padding:9px 14px;
+    border-radius:6px;
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+    transition:background .2s ease;
+  }
+  .copy-btn:hover{background:#3a3f47;}
+  .copy-btn.copied{background:var(--java); color:#fff;}
+
+  .cta-row{
+    display:flex;
+    gap:14px;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+  .btn{
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    padding:14px 26px;
+    border-radius:9px;
+    font-weight:700;
+    font-size:15px;
+    text-decoration:none;
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover{transform:translateY(-2px);}
+  .btn-discord{
+    background:#5865F2;
+    color:#fff;
+    box-shadow:0 6px 0 #3a44c9;
+  }
+  .btn-discord:hover{box-shadow:0 4px 0 #3a44c9;}
+  .btn-discord:active{transform:translateY(2px); box-shadow:0 2px 0 #3a44c9;}
+
+  /* ---------- SECTIONS ---------- */
+  section{
+    padding:80px 24px;
+    max-width:1000px;
+    margin:0 auto;
+  }
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:3px;
+    color:var(--gold);
+    text-transform:uppercase;
+    margin-bottom:10px;
+  }
+  section h2{
+    font-size:clamp(22px,4vw,32px);
+    margin:0 0 18px;
+  }
+  section p.lead{
+    color:var(--text-muted);
+    max-width:640px;
+    font-size:16px;
+  }
+
+  .grid-2{
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:18px;
+    margin-top:36px;
+  }
+  @media (max-width:640px){
+    .grid-2{grid-template-columns:1fr;}
+  }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-radius:14px;
+    padding:26px;
+  }
+  .card .icon{
+    width:46px;
+    height:46px;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    margin-bottom:16px;
+    font-family:'JetBrains Mono',monospace;
+    font-weight:700;
+  }
+  .icon.java{background:rgba(95,143,69,0.18); color:var(--java);}
+  .icon.bedrock{background:rgba(63,142,207,0.18); color:var(--bedrock-blue);}
+  .card h3{margin:0 0 8px; font-size:18px;}
+  .card p{color:var(--text-muted); font-size:14px; margin:0 0 14px;}
+  .version-tag{
+    display:inline-block;
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    padding:6px 10px;
+    border-radius:6px;
+    background:rgba(255,255,255,0.06);
+    color:var(--text);
+  }
+
+  .about-stats{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:16px;
+    margin-top:32px;
+  }
+  @media (max-width:640px){
+    .about-stats{grid-template-columns:1fr;}
+  }
+  .stat{
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-radius:12px;
+    padding:20px;
+    text-align:left;
+  }
+  .stat .stat-label{font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1.5px; margin-bottom:8px;}
+  .stat .stat-value{font-family:'JetBrains Mono',monospace; font-weight:700; font-size:17px; color:var(--gold);}
+
+  /* ---------- FOOTER ---------- */
+  footer{
+    border-top:1px solid var(--panel-line);
+    padding:40px 24px 32px;
+    text-align:center;
+    color:var(--text-muted);
+    font-size:13px;
+  }
+  footer .foot-ip{
+    font-family:'JetBrains Mono',monospace;
+    color:var(--gold);
+  }
+  footer a.foot-discord{
+    color:var(--text);
+    text-decoration:underline;
+  }
+  footer .foot-meta{
+    margin-top:10px;
+    display:flex;
+    gap:18px;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-logo pixel">Aris<span>MC</span></div>
+  <button class="burger" id="burgerBtn" aria-label="Mở menu" aria-expanded="false" aria-controls="menuPanel">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
+
+<div class="menu-overlay" id="menuOverlay"></div>
+<aside class="menu-panel" id="menuPanel" aria-hidden="true">
+  <div class="menu-title">Điều hướng</div>
+  <a class="menu-link" href="#home" data-close>🏠 Trang chủ</a>
+  <a class="menu-link" href="#gioi-thieu" data-close>ℹ️ Giới thiệu</a>
+  <a class="menu-link" href="#ho-tro" data-close>🎮 Nền tảng hỗ trợ</a>
+  <a class="menu-link" href="#lien-he" data-close>📌 Thông tin thêm</a>
+  <a class="menu-discord" href="https://discord.gg/DrkWPmhuh5" target="_blank" rel="noopener">Vào Discord</a>
+</aside>
+
+<section id="home" class="hero" style="padding:0; max-width:none;">
+  <div class="cloud c1"><span></span><span></span><span></span></div>
+  <div class="cloud c2"><span></span><span></span></div>
+  <div class="cloud c3"><span></span><span></span><span></span><span></span></div>
+  <div class="sun"></div>
+
+  <div class="hero-content">
+    <h1 class="pixel">ArisMC</h1>
+    <p class="tagline">Máy chủ Minecraft sinh tồn thân thiện — xây dựng, khám phá và kết bạn cùng cộng đồng.</p>
+
+    <div class="ip-box">
+      <div>
+        <span class="label">Địa chỉ IP</span>
+        <span class="ip" id="ipText">arismc.xyz</span>
+      </div>
+      <button class="copy-btn" id="copyBtn">Sao chép</button>
+    </div>
+
+    <div class="cta-row">
+      <a class="btn btn-discord" href="https://discord.gg/DrkWPmhuh5" target="_blank" rel="noopener">
+        💬 Tham gia Discord
+      </a>
+    </div>
+  </div>
+</section>
+
+<section id="gioi-thieu">
+  <div class="eyebrow">Giới thiệu</div>
+  <h2>Một thế giới đang chờ bạn khám phá</h2>
+  <p class="lead">ArisMC là máy chủ Minecraft dành cho những ai yêu thích xây dựng, sinh tồn và giao lưu cùng cộng đồng người chơi Việt Nam. Không tranh chấp gay gắt, không quảng cáo rác — chỉ có một thế giới ổn định để bạn thỏa sức sáng tạo.</p>
+
+  <div class="about-stats">
+    <div class="stat">
+      <div class="stat-label">Chủ sở hữu</div>
+      <div class="stat-value">VennLMAO</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Hoạt động từ</div>
+      <div class="stat-value" id="foundedDate">2024</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Trạng thái</div>
+      <div class="stat-value">🟢 Online</div>
+    </div>
+  </div>
+</section>
+
+<section id="ho-tro">
+  <div class="eyebrow">Nền tảng</div>
+  <h2>Chơi được trên mọi thiết bị</h2>
+  <p class="lead">Dù bạn dùng máy tính hay điện thoại, ArisMC đều hỗ trợ cả hai nền tảng chính của Minecraft.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="icon java">J</div>
+      <h3>Java Edition</h3>
+      <p>Hỗ trợ đầy đủ tính năng, plugin và trải nghiệm mượt mà cho người chơi PC.</p>
+      <span class="version-tag">Phiên bản 1.20 → 1.21.1</span>
+    </div>
+    <div class="card">
+      <div class="icon bedrock">PE</div>
+      <h3>Bedrock / Pocket Edition</h3>
+      <p>Chơi trực tiếp trên điện thoại, tablet hoặc console thông qua kết nối chéo nền tảng.</p>
+      <span class="version-tag">Hỗ trợ Bedrock mới nhất</span>
+    </div>
+  </div>
+</section>
+
+<section id="lien-he">
+  <div class="eyebrow">Kết nối</div>
+  <h2>Sẵn sàng tham gia?</h2>
+  <p class="lead">Copy IP phía trên vào Minecraft, hoặc tham gia Discord để nhận hỗ trợ, cập nhật và giao lưu cùng cộng đồng.</p>
+  <div class="cta-row" style="justify-content:flex-start; margin-top:20px;">
+    <a class="btn btn-discord" href="https://discord.gg/DrkWPmhuh5" target="_blank" rel="noopener">💬 Tham gia Discord</a>
+  </div>
+</section>
+
+<footer>
+  <div>IP máy chủ: <span class="foot-ip">arismc.xyz</span> · Owner: VennLMAO</div>
+  <div class="foot-meta">
+    <span>© <span id="year"></span> ArisMC</span>
+    <a class="foot-discord" href="https://discord.gg/DrkWPmhuh5" target="_blank" rel="noopener">Discord</a>
+  </div>
+</footer>
+
+<script>
+  // Menu toggle
+  const burgerBtn = document.getElementById('burgerBtn');
+  const menuPanel = document.getElementById('menuPanel');
+  const menuOverlay = document.getElementById('menuOverlay');
+
+  function openMenu(){
+    menuPanel.classList.add('show');
+    menuOverlay.classList.add('show');
+    burgerBtn.classList.add('open');
+    burgerBtn.setAttribute('aria-expanded','true');
+    menuPanel.setAttribute('aria-hidden','false');
+  }
+  function closeMenu(){
+    menuPanel.classList.remove('show');
+    menuOverlay.classList.remove('show');
+    burgerBtn.classList.remove('open');
+    burgerBtn.setAttribute('aria-expanded','false');
+    menuPanel.setAttribute('aria-hidden','true');
+  }
+  burgerBtn.addEventListener('click', () => {
+    menuPanel.classList.contains('show') ? closeMenu() : openMenu();
+  });
+  menuOverlay.addEventListener('click', closeMenu);
+  document.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', closeMenu));
+  document.addEventListener('keydown', (e) => { if(e.key === 'Escape') closeMenu(); });
+
+  // Copy IP
+  const copyBtn = document.getElementById('copyBtn');
+  const ipText = document.getElementById('ipText').textContent.trim();
+  copyBtn.addEventListener('click', async () => {
+    try{
+      await navigator.clipboard.writeText(ipText);
+    }catch(e){
+      const ta = document.createElement('textarea');
+      ta.value = ipText;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    copyBtn.textContent = 'Đã sao chép!';
+    copyBtn.classList.add('copied');
+    setTimeout(() => {
+      copyBtn.textContent = 'Sao chép';
+      copyBtn.classList.remove('copied');
+    }, 2000);
+  });
+
+  document.getElementById('year').textContent = new Date().getFullYear();
+</script>
+</body>
+</html>
